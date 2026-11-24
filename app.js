@@ -55,6 +55,7 @@
     started_at: new Date().toISOString(),
     mode: DEMO ? "demo" : "live",
     design_ver: (window.SURVEY_DESIGN && window.SURVEY_DESIGN.VERSION) || "pilot",   // 카드 설계 판
+    form_ver: "2026-11-24b",   // 문구 판: 가상 사업 명시, 보고서·공원 관리 문구 삭제, Q21·Q22 바뀜
     src: (params.get("src") || "direct").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 30),   // 모집 경로: QR 주소 끝의 ?src=field 등
     status: "in_progress",
     ua: navigator.userAgent.slice(0, 160),
@@ -117,7 +118,7 @@
   }
   /** 시트의 열 순서를 모든 군에서 같게 하려고, 정해진 순서의 모든 항목을 (빈칸 포함) 담아 보낸다 */
   function ordered() {
-    const L = D.LEVEL_KEYS, canon = ["resp_id", "status", "mode", "design_ver", "src", "started_at", "finished_at", "duration_s",
+    const L = D.LEVEL_KEYS, canon = ["resp_id", "status", "mode", "design_ver", "form_ver", "src", "started_at", "finished_at", "duration_s",
       "stratum", "group", "block", "present", "pay", "assign_source", "assign_seq", "assign_error",
       "consent", "q1", "q2", "q3", "q4",
       "check1_listen_s", "check1_plays", "check1_done", "check2_listen_s", "check2_plays", "check2_done",
@@ -337,7 +338,8 @@
           el("ul", { class: "plain" }, [
             el("li", {}, "약 10분 걸립니다."),
             el("li", {}, "설문에서는 이름과 연락처를 묻지 않습니다."),
-            el("li", {}, "응답은 연구 목적으로만 쓰이고, 언제든 그만두실 수 있습니다."),
+            el("li", {}, "설문에 나오는 사업은 이 조사를 위해 만든 가상의 사업입니다. 관악구청이나 공원 관리 기관이 실제로 추진하는 사업이 아닙니다."),
+            el("li", {}, "응답은 수업 과제 보고서 작성에만 쓰이고, 언제든 그만두실 수 있습니다."),
             el("li", {}, `끝까지 응답하신 분은 원하시면 경품 추첨에 응모할 수 있습니다(${LOT.PRIZE}, ${LOT.WINNERS}명). 응모는 선택이며, 추첨은 응답 내용과 관계없이 무작위로 합니다.`),
             el("li", {}, "정답은 없습니다. 평소 생각하시는 그대로 답해 주세요."),
           ]),
@@ -440,7 +442,8 @@
       build: (b) => {
         b.append(el("div", { class: "box" }, [
           P("지금은 봄(4~6월) 아침 시간대에 숲에서 들리는 새가 주로 1종입니다."),
-          P("관악산공원에서 새가 살기 좋은 숲을 만드는 사업을 검토하고 있습니다. 사업 내용은 새집 설치, 열매나무 심기, 시민 조류조사입니다."),
+          P("다음은 관악산공원에서 새가 살기 좋은 숲을 만드는 가상의 사업입니다. 실제로 추진 중인 사업은 아니지만, 이런 사업이 실제로 시행된다고 생각하고 답해 주세요."),
+          P("사업 내용은 새집 설치, 열매나무 심기, 시민 조류조사입니다."),
           P("사업 방식에 따라 두 가지가 달라집니다."),
           el("ul", { class: "plain" }, [
             el("li", {}, "숲에서 들리는 새의 종류: 지금 1종 → 3종 또는 6종"),
@@ -471,8 +474,10 @@
       build: (b) => {
         b.append(el("div", { class: "box" }, payText()));
         b.append(el("div", { class: "box soft" }, [
-          P("이 조사 결과는 보고서로 정리되어 공원 관리에 관한 연구 자료로 쓰입니다."),
-          P("다음 6개 화면에서 1안, 2안, 지금 그대로 중 가장 마음에 드는 것을 골라 주세요. 정답은 없습니다. 실제로 내야 한다고 생각하고 골라 주세요."),
+          P(G.pay === "money"
+            ? "실제로 돈을 내지 않는 설문에서는 실제보다 더 많이 내겠다고 답하는 경향이 있습니다. 정말로 매년 이 금액을 내야 한다면 어떻게 할지 생각하며 골라 주세요."
+            : "실제로 시간을 쓰지 않는 설문에서는 실제보다 더 많이 참여하겠다고 답하는 경향이 있습니다. 정말로 매년 이 시간을 써야 한다면 어떻게 할지 생각하며 골라 주세요."),
+          P("다음 6개 화면에서 1안, 2안, 지금 그대로 중 가장 마음에 드는 것을 골라 주세요. 정답은 없습니다."),
         ]));
       },
       label: "선택 시작",
@@ -529,8 +534,10 @@
       title: "방금 하신 선택에 대해",
       build: (b) => {
         b.append(scale("q20", "Q20.", "방금 고른 선택에 얼마나 확신하십니까?", 5, "전혀 확신하지 않는다", "매우 확신한다"));
-        b.append(scale("q21", "Q21.", "이 사업이 실제로 시행될 수 있다고 생각하십니까?", 5, "전혀 아니다", "매우 그렇다"));
-        b.append(scale("q22", "Q22.", "이 조사의 응답이 공원 관리에 영향을 줄 수 있다고 생각하십니까?", 5, "전혀 아니다", "매우 그렇다"));
+        b.append(scale("q21", "Q21.", "이런 가상의 사업이 실제로 시행된다면, 계획대로 운영될 수 있다고 생각하십니까?", 5, "전혀 아니다", "매우 그렇다"));
+        b.append(scale("q22", "Q22.", G.pay === "money"
+          ? "카드를 고를 때, 실제로 그 금액을 낸다고 생각하고 고르셨습니까?"
+          : "카드를 고를 때, 실제로 그 시간을 쓴다고 생각하고 고르셨습니까?", 5, "전혀 아니다", "매우 그렇다"));
       },
       ready: () => R.q20 && R.q21 && R.q22,
     }) },
