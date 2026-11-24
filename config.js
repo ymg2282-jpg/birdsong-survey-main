@@ -4,11 +4,11 @@
 window.SURVEY_CONFIG = {
   // 구글 Apps Script를 "웹 앱"으로 배포한 뒤 받은 주소(…/exec)를 따옴표 안에 붙여넣으세요.
   // 비워 두면 '미리보기 모드'로 동작합니다(배정은 기기에서 무작위, 응답은 저장되지 않음).
-  ENDPOINT: "",
+  ENDPOINT: "https://script.google.com/macros/s/AKfycby2LAU7gTcB627Xi70sWaREkYzd4oY71vkC4yqSq8RytKibwpq7pNovAMQTvZrDRNh3/exec",
 
   // 대학교·학과 이름 (동의 화면에 나옵니다)
-  UNIVERSITY: "○○대학교",
-  DEPARTMENT: "○○학과",
+  UNIVERSITY: "서울대학교",
+  DEPARTMENT: "산림환경학과",
 
   // 청취 강제: 이 비율 이상 들어야 다음으로 넘어갑니다 (0.97 = 30초 중 약 29초)
   MUST_LISTEN_RATIO: 0.97,
