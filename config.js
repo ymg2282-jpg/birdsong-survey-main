@@ -15,4 +15,5 @@ DEPARTMENT: "산림환경학과 녹색전환경제학실",
 
   // 서버 응답을 기다리는 최대 시간(밀리초). 넘으면 기기에서 무작위 배정합니다.
   ASSIGN_TIMEOUT_MS: 8000,
+  TURNSTILE_SITEKEY: "0x4AAAAAAGcWXU7JlrwAKMjJ",
 };
