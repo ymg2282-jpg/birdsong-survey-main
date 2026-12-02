@@ -29,7 +29,7 @@ var SHEET_LOTTERY = "lottery";
 // ---- 자동 응답 방지 설정 ------------------------------------------------------
 // Cloudflare Turnstile 비밀 키(Secret Key). 비워 두면 캡챠 확인을 하지 않는다(srv_captcha = off).
 // 이 값은 이 Apps Script 편집기에만 넣고, GitHub 같은 공개 저장소에는 올리지 않는다.
-var TURNSTILE_SECRET = "";
+var TURNSTILE_SECRET = "0x4AAAAAAGcWXU7JlrwAKMjJ";
 // (선택) 설문 사이트 주소의 호스트 이름. 예: "아이디.github.io". 비워 두면 확인하지 않는다.
 var ALLOWED_HOSTNAME = "";
 // 배정부터 제출까지 이 시간(초)보다 빠르면 기프티콘 신청을 check = review로 표시한다.
