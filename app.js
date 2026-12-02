@@ -15,7 +15,7 @@
   const LOT = Object.assign({
     LIMIT: 150,
     PRIZE: "메가커피 아메리카노(HOT) 기프티콘",
-    WHEN: "12월 8일 화요일 오후 1시",
+    WHEN: "12월 8일(화) 오후 1시",
     KEEP: "기프티콘 발송이 끝나면 바로 파기하며, 늦어도 조사 종료 후 1개월 안에 파기합니다",
   }, C.LOTTERY || {});
   // 한 기기에서 한 번만 참여. 조사원 기기처럼 여러 사람이 쓰는 경우 주소 끝에 ?again=1 을 붙이면 풀린다
@@ -57,7 +57,7 @@
     started_at: new Date().toISOString(),
     mode: DEMO ? "demo" : "live",
     design_ver: (window.SURVEY_DESIGN && window.SURVEY_DESIGN.VERSION) || "pilot",   // 카드 설계 판
-    form_ver: "2026-12-02",   // 문구 판: 12-02부터 기프티콘 전원 지급(선착순 150명). 이전 2026-11-24b는 추첨 20명
+    form_ver: "2026-12-02b",   // 문구 판: 12-02b부터 자동 응답 방지(Turnstile) 추가. 12-02부터 기프티콘 전원 지급(선착순 150명). 이전 2026-11-24b는 추첨 20명
     src: (params.get("src") || "direct").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 30),   // 모집 경로: QR 주소 끝의 ?src=field 등
     status: "in_progress",
     ua: navigator.userAgent.slice(0, 160),
@@ -66,6 +66,57 @@
   let cardOrder = [];         // 보여 줄 카드 순서 (설계상 번호 1~6)
   let currentAudio = null;    // 동시에 하나만 재생
   let demoForce = 0;          // 미리보기 모드에서 고른 군
+
+  // ---------------------------------------------------------------- 자동 응답 방지 (Cloudflare Turnstile)
+  // config.js에 TURNSTILE_SITEKEY가 있을 때만 쓴다. 층 문항 화면에 확인 상자를 띄우고,
+  // 받은 토큰을 배정 요청에 실어 보내면 서버(Code.gs)가 Cloudflare에 진짜인지 확인한다.
+  const CAP = { on: !!C.TURNSTILE_SITEKEY && !DEMO, failed: false, id: null, token: "", waiters: [] };
+  if (CAP.on) {
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.async = true;
+    s.onerror = () => { CAP.failed = true; R.captcha_load = "fail"; capSet(""); };
+    document.head.appendChild(s);
+  }
+  function capSet(tok) { CAP.token = tok || ""; const w = CAP.waiters; CAP.waiters = []; w.forEach((f) => f()); }
+  function capMount(box) {
+    if (!CAP.on) return;
+    const holder = el("div", { class: "captcha", style: "margin:16px 0 4px;min-height:65px" });
+    box.append(holder, P("자동 응답을 막기 위한 확인입니다. 보통 저절로 끝나요.", "muted"));
+    const go = () => {
+      try {
+        CAP.token = "";
+        CAP.id = window.turnstile.render(holder, {
+          sitekey: C.TURNSTILE_SITEKEY,
+          language: "ko",
+          callback: (t) => capSet(t),
+          "expired-callback": () => { CAP.token = ""; },
+          "error-callback": (code) => { R.captcha_err = String(code).slice(0, 40); capSet(""); },
+        });
+      } catch (e) { R.captcha_err = String(e).slice(0, 40); capSet(""); }
+    };
+    if (window.turnstile) { go(); return; }
+    let n = 0;
+    const t = setInterval(() => {
+      n += 1;
+      if (window.turnstile) { clearInterval(t); go(); }
+      else if (CAP.failed || n > 100) { clearInterval(t); if (!CAP.failed) { CAP.failed = true; R.captcha_load = "timeout"; capSet(""); } }
+    }, 200);
+  }
+  function capReset() {
+    CAP.token = "";
+    if (window.turnstile && CAP.id !== null) { try { window.turnstile.reset(CAP.id); } catch (e) { /* 무시 */ } }
+  }
+  /** 토큰을 최대 ms만큼 기다린다. 확인 상자를 못 불러왔거나 시간이 지나면 빈 값 */
+  function capToken(ms) {
+    if (!CAP.on) return Promise.resolve("");
+    if (CAP.token || CAP.failed) return Promise.resolve(CAP.token);
+    return new Promise((res) => {
+      const done = () => { clearTimeout(t); res(CAP.token); };
+      const t = setTimeout(() => { CAP.waiters = CAP.waiters.filter((f) => f !== done); res(CAP.token); }, ms);
+      CAP.waiters.push(done);
+    });
+  }
 
   // ---------------------------------------------------------------- 서버 통신
   async function post(payload, timeoutMs) {
@@ -84,6 +135,7 @@
     return age + "|" + job;
   }
 
+  /** 군 배정. 캡챠가 거절되어 다시 확인해야 하면 "captcha"를 돌려준다 */
   async function assign() {
     R.stratum = stratumOf();
     const fg = Number(params.get("g") || demoForce), fb = Number(params.get("b"));
@@ -91,8 +143,15 @@
     if (fg >= 1 && fg <= 4) { g = fg; b = fb === 2 ? 2 : 1; src = "forced_url"; }
     else if (DEMO) { g = 1 + rnd(4); b = 1 + rnd(2); src = "demo_local"; }
     else {
+      const token = await capToken(10000);
       try {
-        const r = await post({ action: "assign", stratum: R.stratum, resp_id: R.resp_id }, C.ASSIGN_TIMEOUT_MS);
+        const r = await post({ action: "assign", stratum: R.stratum, resp_id: R.resp_id, captcha: token }, C.ASSIGN_TIMEOUT_MS);
+        if (r && r.error === "captcha") {
+          R.captcha_fail = (R.captcha_fail || 0) + 1;
+          // 확인 상자를 다시 풀 수 있으면 한 번 더 시도하게 하고, 그래도 안 되면 기기 배정으로 계속한다(서버에 기록이 남지 않음)
+          if (token && !CAP.failed && R.captcha_fail < 2) return "captcha";
+          throw new Error("captcha_" + (r.captcha || "fail"));
+        }
         if (!r || !r.ok) throw new Error((r && r.error) || "assign failed");
         g = r.group; b = r.block; R.assign_seq = r.seq; src = "server";
       } catch (e) {
@@ -103,6 +162,7 @@
     R.group = g; R.block = b; R.present = G.present; R.pay = G.pay; R.assign_source = src;
     cardOrder = shuffle([1, 2, 3, 4, 5, 6]);
     R.card_order = cardOrder.join("-");
+    return "ok";
   }
 
   const PENDING = "bs_main_pending_v1";        // 보내지 못한 응답 보관함(예비조사판과 따로)
@@ -370,15 +430,29 @@
       ready: () => R.q1 && R.q2,
       next: () => { if (R.q1 === 2 || R.q2 === 2) { finishEarly("ineligible"); return "stay"; } },
     }) },
-    { id: "strata", render: () => page({
-      title: "응답자님에 대해 여쭙겠습니다",
-      build: (b) => {
-        b.append(radio("q3", "Q3.", "연령대", ["19~29세", "30대", "40대", "50대", "60대", "70세 이상"]));
-        b.append(radio("q4", "Q4.", "직업", ["학생", "직장인", "자영업", "주부", "은퇴", "구직 중", "기타"]));
-      },
-      ready: () => R.q3 && R.q4,
-      next: async (btn) => { btn.textContent = "잠시만 기다려 주세요…"; await assign(); },
-    }) },
+    { id: "strata", render: () => {
+      let warnEl;
+      page({
+        title: "응답자님에 대해 여쭙겠습니다",
+        build: (b) => {
+          b.append(radio("q3", "Q3.", "연령대", ["19~29세", "30대", "40대", "50대", "60대", "70세 이상"]));
+          b.append(radio("q4", "Q4.", "직업", ["학생", "직장인", "자영업", "주부", "은퇴", "구직 중", "기타"]));
+          capMount(b);
+          warnEl = P("", "warn"); warnEl.style.display = "none"; b.append(warnEl);
+        },
+        ready: () => R.q3 && R.q4,
+        next: async (btn) => {
+          btn.textContent = "잠시만 기다려 주세요…";
+          const r = await assign();
+          if (r === "captcha") {
+            btn.textContent = "다음"; capReset();
+            warnEl.textContent = "자동 응답 확인이 끝나지 않았어요. 위 확인 상자가 다시 끝나면 '다음'을 한 번 더 눌러 주세요.";
+            warnEl.style.display = "";
+            return "stay";
+          }
+        },
+      });
+    } },
     { id: "soundcheck", when: isSound, render: () => {
       let pl;
       page({
@@ -672,7 +746,9 @@
     window.onbeforeunload = null;
   }
 
-  /** 기프티콘 신청 (2026-12-02부터 전원 지급, 선착순). 서버에는 예전처럼 action: "lottery"로 보내 lottery 시트에 저장한다 */
+  /** 기프티콘 신청 (2026-12-02부터 전원 지급, 선착순). 서버에는 action: "lottery"로 보내 lottery 시트에 저장한다
+   *  (12-02b) 응답 번호를 같이 보내, 서버가 끝까지 제출된 응답인지와 한 번만 신청하는지 확인한다.
+   *  응답 번호는 lottery 시트에 저장되지 않는다. */
   function lotteryBox() {
     const box = el("div", { class: "box lottery" });
     const msg = P("", "muted");
@@ -689,7 +765,7 @@
         row("보유 기간", LOT.KEEP),
         row("동의 거부", "동의하지 않으실 수 있으며, 이 경우 기프티콘만 받으실 수 없습니다"),
       ]),
-      P("휴대폰 번호는 설문 응답과 따로 보관되어, 누가 어떤 응답을 했는지 연결되지 않습니다. 한 번호로 한 번만 신청할 수 있습니다.", "muted"),
+      P("휴대폰 번호는 설문 응답과 따로 보관되어, 누가 어떤 응답을 했는지 연결되지 않습니다. 한 번호로 한 번만 신청할 수 있습니다. 자동·중복 응답으로 확인되면 보내 드리지 않습니다.", "muted"),
       el("label", { class: "agree", for: "lot-agree" }, [agree, " 위 개인정보 수집·이용에 동의합니다"]),
       phone, send, msg);
     send.addEventListener("click", async () => {
@@ -699,11 +775,19 @@
       send.disabled = true; send.textContent = "보내는 중…";
       let r = null;
       if (DEMO) r = { ok: true, demo: true };
-      else { try { r = await post({ action: "lottery", phone: d, src: R.src }); } catch (e) { r = null; } }
-      if (r && r.ok && r.duplicate) { msg.className = "warn"; msg.textContent = "이미 신청된 번호입니다. 한 번호로 한 번만 신청할 수 있어요."; send.textContent = "신청하기"; send.disabled = false; return; }
+      else {
+        await flushPending();          // 응답이 아직 기기에 보관되어 있으면 먼저 보낸다
+        try { r = await post({ action: "lottery", phone: d, src: R.src, resp_id: R.resp_id }); } catch (e) { r = null; }
+      }
+      const fail = (text) => { msg.className = "warn"; msg.textContent = text; send.textContent = "신청하기"; send.disabled = false; };
+      if (r && r.ok && r.duplicate) { fail("이미 신청된 번호입니다. 한 번호로 한 번만 신청할 수 있어요."); return; }
       if (r && r.ok) { box.replaceChildren(el("h2", {}, "신청되었습니다 ✓"), P(`${LOT.WHEN}에 문자로 기프티콘을 보내 드립니다(선착순 ${LOT.LIMIT}명). 참여해 주셔서 감사합니다!${r.demo ? " (미리보기 모드: 실제로 저장되지 않음)" : ""}`)); return; }
-      msg.className = "warn"; msg.textContent = r && r.error === "bad_phone" ? "휴대폰 번호를 다시 확인해 주세요." : "전송하지 못했어요. 잠시 뒤 다시 눌러 주세요.";
-      send.textContent = "신청하기"; send.disabled = false;
+      if (r && r.error === "claimed") {
+        box.replaceChildren(el("h2", {}, "이미 신청하셨습니다"), P("이 응답으로는 이미 기프티콘을 신청하셨어요. 참여해 주셔서 감사합니다!"));
+        return;
+      }
+      if (r && r.error === "not_complete") { fail("응답이 아직 서버에 저장되지 않았어요. 위의 '다시 보내기'를 먼저 누르신 뒤 다시 신청해 주세요."); return; }
+      fail(r && r.error === "bad_phone" ? "휴대폰 번호를 다시 확인해 주세요." : "전송하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
     });
     return box;
   }
