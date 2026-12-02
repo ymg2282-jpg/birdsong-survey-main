@@ -7,8 +7,8 @@ window.SURVEY_CONFIG = {
   ENDPOINT: "https://script.google.com/macros/s/AKfycby2LAU7gTcB627Xi70sWaREkYzd4oY71vkC4yqSq8RytKibwpq7pNovAMQTvZrDRNh3/exec",
 
   // 대학교·학과 이름 (동의 화면에 나옵니다)
-  UNIVERSITY: "서울대학교",
-  DEPARTMENT: "산림환경학과",
+ UNIVERSITY: "서울대학교",
+DEPARTMENT: "산림환경학과 녹색전환경제학실",
 
   // 청취 강제: 이 비율 이상 들어야 다음으로 넘어갑니다 (0.97 = 30초 중 약 29초)
   MUST_LISTEN_RATIO: 0.97,
