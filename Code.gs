@@ -34,7 +34,7 @@ var SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 // Cloudflare Turnstile 비밀 키(Secret Key). config.js의 사이트 키와 '같은 위젯'의 비밀 키여야 한다.
 // 비워 두면 캡챠 확인을 하지 않는다(srv_captcha = off).
 // 이 값은 이 Apps Script 편집기에만 넣고, GitHub 같은 공개 저장소에는 올리지 않는다.
-var TURNSTILE_SECRET = "";
+var TURNSTILE_SECRET = "0x4AAAAAAGcWXU7JlrwAKMjJ";
 // (선택) 설문 사이트의 호스트 이름. https:// 와 경로 없이 정확히. 예: "아이디.github.io"
 // 비워 두면 확인하지 않는다. 확실하지 않으면 비워 두고, Cloudflare 위젯의 Hostname 목록으로 막는다.
 var ALLOWED_HOSTNAME = "";
