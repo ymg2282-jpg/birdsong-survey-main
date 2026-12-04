@@ -4,7 +4,7 @@
 window.SURVEY_CONFIG = {
   // 구글 Apps Script를 "웹 앱"으로 배포한 뒤 받은 주소(…/exec)를 따옴표 안에 붙여넣으세요.
   // 비워 두면 '미리보기 모드'로 동작합니다(배정은 기기에서 무작위, 응답은 저장되지 않음).
-  ENDPOINT: "https://script.google.com/macros/s/AKfycby2LAU7gTcB627Xi70sWaREkYzd4oY71vkC4yqSq8RytKibwpq7pNovAMQTvZrDRNh3/exec",
+  ENDPOINT: "https://script.google.com/macros/s/AKfycbz0o9Wvh6PkYENyXBB8-ECeEDzuCpkFIx99uUZbudW32MHnS3Zl6YnZJPc822Oy4NdP/exec",
 
   // 대학교·학과 이름 (동의 화면에 나옵니다)
  UNIVERSITY: "서울대학교",
